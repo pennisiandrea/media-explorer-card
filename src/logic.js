@@ -502,6 +502,7 @@ export class NavigationMap extends EventTarget {
   #previewLoadOrder = 1;
   #cacheMaxAge = 30000;
   #directoryLoadId = 0;
+  #autoRefreshRunning = false;
   #previewEventItem = null;
   #previewEventHandler =
     () => this.#sendEventCurrentItemChildrenPreviewChanged();
@@ -577,6 +578,33 @@ export class NavigationMap extends EventTarget {
       this.currentItem.parent;
 
     this.#openCurrentItem();
+  }
+  async refreshCurrentItem() {
+    if (
+      !this.#initDone ||
+      this.#autoRefreshRunning ||
+      !this.currentItem.isDirectory
+    ) {
+      return;
+    }
+
+    this.#autoRefreshRunning = true;
+
+    try {
+      const returnVal = await this.currentItem.loadChildren(
+        this.#previewLoadOrder
+      );
+
+      if (returnVal !== 99) {
+        this.#saveMapOnCache();
+      }
+
+      if (returnVal === 1) {
+        this.#sendEventCurrentItemChanged();
+      }
+    } finally {
+      this.#autoRefreshRunning = false;
+    }
   }
   reloadCurrentItem() {
     if (!this.#initDone) {

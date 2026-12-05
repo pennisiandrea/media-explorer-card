@@ -15,6 +15,8 @@ class MediaExplorerCard extends LitElement {
   #initStarted = false;
   #masonryView = false;
   #previewRenderScheduled = false;
+  #refreshTimer = null;
+  #refreshRunning = false;
 
   // public fields
   /** @type {NavigationMap} */
@@ -80,6 +82,7 @@ class MediaExplorerCard extends LitElement {
       masonryMaxHeight: "100%",
       itemsOrder: 1,
       cacheMaxAge: 30000,
+      refreshInterval: 0,
       ...config,
     };
     
@@ -132,7 +135,37 @@ class MediaExplorerCard extends LitElement {
     );
     this.currentItemLink = this.navigationMap.currentItem;
     this.#initDone = true;
+    this.#startRefreshTimer();
     //devLog("InitCard - end");
+  }
+
+  #startRefreshTimer() {
+    this.#stopRefreshTimer();
+    const interval = Number(this.config?.refreshInterval);
+    if (!Number.isFinite(interval) || interval < 5) return;
+    this.#refreshTimer = setInterval(() => this.#autoRefreshTick(), interval * 1000);
+  }
+
+  #stopRefreshTimer() {
+    if (this.#refreshTimer !== null) {
+      clearInterval(this.#refreshTimer);
+      this.#refreshTimer = null;
+    }
+  }
+
+  #autoRefreshTick() {
+    if (!this.#initDone || !this.navigationMap?.initDone) return;
+    if (!this.browserMode || this.fullScreenPlayerOn || this.selectionMode || this.menuOn || this.isEditMode) return;
+    if (this.navigationMap.loading || this.#refreshRunning) return;
+    this.#refreshRunning = true;
+    this.navigationMap.refreshCurrentItem().finally(() => {
+      this.#refreshRunning = false;
+    });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#stopRefreshTimer();
   }
 
   getCardSize() { 

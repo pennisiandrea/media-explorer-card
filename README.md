@@ -42,6 +42,7 @@ savePreview: true
 itemSize: 200px
 masonryMaxHeight: 100%
 itemsOrder: 1
+refreshInterval: 0
 grid_options:
   columns: 20
   rows: 7
@@ -61,8 +62,14 @@ grid_options:
 | itemSize           | string | Size of the folders/files icons or previews                                       | true     | "200px"       |
 | masonryMaxHeight   | string | Max height of the card - useful on masonry view                                   | true     | "100%"        |
 | itemsOrder         | numeric| Order of the items based on creation date. 1=ascending 2=descending               | true     | 1             |
+| refreshInterval    | numeric| Auto-refresh of the currently displayed folder, in seconds. 0 disables it. Minimum value 5s        | true     | 0             |
 
 Use grid_options to size the card in your dashboard.
+
+### refreshInterval
+If set to a value greater than 0 (seconds), the card automatically checks the currently displayed folder every `refreshInterval` seconds, in background and without showing any loading indicator. If Home Assistant returns a different file list, the view is updated silently and the change is saved in the cache. The check is paused while a file is open or while the selection mode is active. With the default value `0` the mechanism is disabled.
+
+Note: the auto-refresh only reflects what Home Assistant returns from the media source. If the refresh does not seem to work, the cause may lie outside the card, in the mechanism connecting Home Assistant to the storage (e.g. server-side or client-side caching on a network share such as Samba/NFS). If you experience malfunctions with this mechanism, first try pointing the card at a local folder on Home Assistant itself: if the refresh works there, the issue is outside the card; if it does not, it is a card issue.
 
 ### startPath
 startPath is the root directory of your card instance, you will be able to explore only subdirectories. 

@@ -1412,6 +1412,7 @@ class NavigationMap extends EventTarget {
   #previewLoadOrder = 1;
   #cacheMaxAge = 30000;
   #directoryLoadId = 0;
+  #autoRefreshRunning = false;
   #previewEventItem = null;
   #previewEventHandler =
     () => this.#sendEventCurrentItemChildrenPreviewChanged();
@@ -1487,6 +1488,33 @@ class NavigationMap extends EventTarget {
       this.currentItem.parent;
 
     this.#openCurrentItem();
+  }
+  async refreshCurrentItem() {
+    if (
+      !this.#initDone ||
+      this.#autoRefreshRunning ||
+      !this.currentItem.isDirectory
+    ) {
+      return;
+    }
+
+    this.#autoRefreshRunning = true;
+
+    try {
+      const returnVal = await this.currentItem.loadChildren(
+        this.#previewLoadOrder
+      );
+
+      if (returnVal !== 99) {
+        this.#saveMapOnCache();
+      }
+
+      if (returnVal === 1) {
+        this.#sendEventCurrentItemChanged();
+      }
+    } finally {
+      this.#autoRefreshRunning = false;
+    }
   }
   reloadCurrentItem() {
     if (!this.#initDone) {
@@ -2138,6 +2166,8 @@ class MediaExplorerCard extends i$1 {
   #initStarted = false;
   #masonryView = false;
   #previewRenderScheduled = false;
+  #refreshTimer = null;
+  #refreshRunning = false;
 
   // public fields
   /** @type {NavigationMap} */
@@ -2203,6 +2233,7 @@ class MediaExplorerCard extends i$1 {
       masonryMaxHeight: "100%",
       itemsOrder: 1,
       cacheMaxAge: 30000,
+      refreshInterval: 0,
       ...config,
     };
     
@@ -2255,7 +2286,37 @@ class MediaExplorerCard extends i$1 {
     );
     this.currentItemLink = this.navigationMap.currentItem;
     this.#initDone = true;
+    this.#startRefreshTimer();
     //devLog("InitCard - end");
+  }
+
+  #startRefreshTimer() {
+    this.#stopRefreshTimer();
+    const interval = Number(this.config?.refreshInterval);
+    if (!Number.isFinite(interval) || interval < 5) return;
+    this.#refreshTimer = setInterval(() => this.#autoRefreshTick(), interval * 1000);
+  }
+
+  #stopRefreshTimer() {
+    if (this.#refreshTimer !== null) {
+      clearInterval(this.#refreshTimer);
+      this.#refreshTimer = null;
+    }
+  }
+
+  #autoRefreshTick() {
+    if (!this.#initDone || !this.navigationMap?.initDone) return;
+    if (!this.browserMode || this.fullScreenPlayerOn || this.selectionMode || this.menuOn || this.isEditMode) return;
+    if (this.navigationMap.loading || this.#refreshRunning) return;
+    this.#refreshRunning = true;
+    this.navigationMap.refreshCurrentItem().finally(() => {
+      this.#refreshRunning = false;
+    });
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#stopRefreshTimer();
   }
 
   getCardSize() { 
